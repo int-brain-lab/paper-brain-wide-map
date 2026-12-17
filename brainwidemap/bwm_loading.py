@@ -404,7 +404,9 @@ def download_aggregate_tables(one, target_path=None, type='clusters', tag='2026_
                  'b89fac76289f3a3d585910711f1eef41',
              },
         '2026_Q2_IBL_et_al_BWM':
-            {'clusters':
+            {'trials':
+                 '067fb0e3d242ebeface361c42bdcf8c8',
+             'clusters':
                  'ac22196fbd77687d6ee3a0c6b1b1fc15',
              'clusters.waveforms_peak':
                  'db71666e84ae28b6a9051e3fa866d1c9',
@@ -426,8 +428,8 @@ def download_aggregate_tables(one, target_path=None, type='clusters', tag='2026_
     aws.s3_download_file(f"aggregates/{tag}/{type}{ext}", agg_path, s3=s3,
                          bucket_name=bucket_name, overwrite=overwrite)
 
-    # if we have a hash on file for the tag,check the md5 hash of the downloaded file
-    if tag in md5_expected:
+    # if we have a hash on file for the tag and type, check the md5 hash of the downloaded file
+    if type in md5_expected.get(tag, {}):
         # if there is a mismatch, first try to re-download the file with overwrite=True
         if hashfile.md5(agg_path) != md5_expected[tag][type]:
             _logger.warning(f'MD5 hash of downloaded file {agg_path} does not match expected hash for tag {tag}, will'
