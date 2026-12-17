@@ -417,7 +417,7 @@ def download_aggregate_tables(one, target_path=None, type='clusters', tag='2026_
              },
     }
     if target_path is None:
-        target_path = Path(one.cache_dir).joinpath('bwm_tables')
+        target_path = Path(one.cache_dir).joinpath('bwm_tables', tag)
         target_path.mkdir(exist_ok=True, parents=True)
     else:
         assert target_path.exists(), 'The target_path you passed does not exist.'
@@ -596,7 +596,7 @@ def filter_sessions(eids, trials_table, bwm_include=True, min_errors=3, min_tria
 
 
 def bwm_units(one=None, freeze='2023_12_bwm_release', rt_range=(0.08, 0.2), min_errors=3,
-              min_qc=1., min_units_sessions=(5, 2), enforce_version=True):
+              min_qc=1., min_units_sessions=(5, 2), enforce_version=True, tag='2024_Q2_IBL_et_al_BWM'):
     """
     Creates a dataframe with units that pass the current BWM inclusion criteria.
 
@@ -616,8 +616,13 @@ def bwm_units(one=None, freeze='2023_12_bwm_release', rt_range=(0.08, 0.2), min_
     min_units_sessions: tuple or None
         If tuple, the first entry is the minimum of units per session per region for a session to be retained, the
         second entry is the minimum number of those sessions per region for a region to be retained.
-        Default is (10, 2). If None, criterion is not applied
+        Default is (5, 2). If None, criterion is not applied
     enforce_version: bool (True)
+        If True, checks the selected units against the hash of the paper's unit list (only for freeze
+        '2023_12_bwm_release' and tag '2024_Q2_IBL_et_al_BWM').
+    tag: str
+        Data release tag of the aggregate trials and clusters tables. Default is '2024_Q2_IBL_et_al_BWM', the tables
+        used in the paper.
 
     Returns
     -------
@@ -630,18 +635,18 @@ def bwm_units(one=None, freeze='2023_12_bwm_release', rt_range=(0.08, 0.2), min_
 
     # Filter sessions on reaction time, no NaN in critical trial events (both implemented as bwm_include)
     # and min_errors per session
-    trials_table = download_aggregate_tables(one, type='trials')
+    trials_table = download_aggregate_tables(one, type='trials', tag=tag)
     if rt_range != (0.08, 0.2):
         raise NotImplementedError("Currently this function is only implemented for the default reaction time range of"
                                   "0.08 to 0.2 seconds. Please talk to a developer if you need to change this. ")
     eids = filter_sessions(bwm_df['eid'], trials_table=trials_table, bwm_include=True, min_errors=min_errors)
 
     # Filter clusters on min_qc, min_units_region and min_sessions_region
-    clusters_table = download_aggregate_tables(one, type='clusters')
+    clusters_table = download_aggregate_tables(one, type='clusters', tag=tag)
     unit_df = filter_units_region(eids, clusters_table=clusters_table, mapping='Beryl', min_qc=min_qc,
                                   min_units_sessions=min_units_sessions)
     print(hash_uuids(unit_df['uuids']))
-    if freeze == '2023_12_bwm_release' and enforce_version:
+    if freeze == '2023_12_bwm_release' and tag == '2024_Q2_IBL_et_al_BWM' and enforce_version:
         str_assert = ("The hash of unit UUIDs for freeze='2023_12_bwm_release' has failed verification"
                       "Make sure to set enforce_version=False if you want to use different criteria from the paper. ")
         if 1.0 <= min_qc:
