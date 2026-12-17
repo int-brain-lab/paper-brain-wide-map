@@ -24,7 +24,7 @@ with open('requirements.txt') as f:
 
 setup(
     name='brainwidemap',
-    version='0.1.0',
+    version='0.1.1',
     python_requires='>={}.{}'.format(*REQUIRED_PYTHON),
     description='Github repo for code associated with IBL brainwide map paper',
     license="MIT",
