@@ -47,6 +47,14 @@ def bwm_query(one=None, alignment_resolved=True, return_details=False, freeze='2
         ['pid', 'eid', 'probe_name', 'session_number', 'date', 'subject', 'lab']
     insertions: list
         Only returned if return_details=True. List of dictionaries with details for each insertions.
+
+    Notes
+    -----
+    With freeze=None the result is not the paper's insertion list, and it changes as the database changes. The query
+    selects insertions by the project `ibl_neuropixel_brainwide_01` and the QC criteria above. That project holds more
+    insertions than the Brain Wide Map, and later releases make more of them public on openalyx (e.g. the ElectRA
+    atlas release, tag `2026_Q4_IBL_et_al_ElectRA`, whose 323 insertions are not in the BWM). To reproduce the paper,
+    use the default freeze '2023_12_bwm_release'.
     """
 
     # If a freeze is requested just try to load the respective file
