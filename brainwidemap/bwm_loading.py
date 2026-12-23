@@ -20,6 +20,38 @@ _logger = logging.getLogger(__name__)
 MODIFIED_BEFORE = '2024-07-10'
 """Load data last modified before this date."""
 
+SPIKE_SORTING_REVISION = '2024-05-06'
+"""Spike sorting revision of the paper, loaded by default by `load_good_units`."""
+
+CORRECTED_SPIKE_TIMES = {
+    # probe sync lag: spikes shifted by k x 0.5 s, https://github.com/int-brain-lab/iblalyx/issues/186
+    'c893c0a3-5597-49cf-baa1-60efdfdef542': '2026-12-14',
+    'd3507787-60c8-4cea-a61e-0c708b4361d8': '2026-12-14',
+    '92822789-608f-44a6-ad64-fe549402b2df': '2026-12-14',
+    'd65ab768-bd77-4719-acb9-677abca4e9d8': '2026-12-14',
+    '069c2674-80b0-44b4-a3d9-28337512967f': '2026-12-14',
+    'd7187e4f-7bfe-42b3-9e36-761c76eb6e8f': '2026-12-14',
+    '38e9e5b8-db29-4158-a09d-cc1de4a1365a': '2026-12-14',
+    '17fa2600-6349-4b6f-a7e4-d8ea5558fa12': '2026-12-14',
+    '06b677d6-b074-4444-bd4a-3235a310e6e0': '2026-12-14',
+    '7a620688-66cb-44d3-b79b-ccac1c8ba23e': '2026-12-14',
+    '24149f5c-2984-4b48-922b-3cd1452cd4bd': '2026-12-14',
+    'a8a59fc3-a658-4db4-b5e8-09f1e4df03fd': '2026-12-14',
+    'a759e857-fd8f-4653-a397-c48547230427': '2026-12-14',
+    '8c732bf2-639d-496c-bf82-464bc9c2d54b': '2026-12-14',
+    'f9d8aacd-b2a0-49f2-bd71-c2f5aadcfdd1': '2026-12-14',
+    '39180bcb-13e5-46f9-89e1-8ea2cba22105': '2026-12-14',
+    '7d63ab43-95e4-41f5-bd43-c629578de7a9': '2026-12-14',
+    # probe sync glitch: spikes off after the glitch onset, https://github.com/int-brain-lab/lfpack/issues/8
+    '4836a465-c691-4852-a0b1-dcd2b1ce38a1': '2026-12-21',
+    'd0046384-16ea-4f69-bae9-165e8d0aeacf': '2026-12-21',
+    '0b8ea3ec-e75b-41a1-9442-64f5fbc11a5a': '2026-12-21',
+    'a5f2ec22-0ff3-4249-bd2f-6247c3990e53': '2026-12-21',
+    '81f0087b-2bd1-4e48-8e86-e8206aee3d9d': '2026-12-21',
+}
+"""BWM insertions whose spike times are wrong in `SPIKE_SORTING_REVISION`: pid -> revision of the corrected probe
+sync, `spikes.times` and `passingSpikes.table.pqt`."""
+
 
 def bwm_query(one=None, alignment_resolved=True, return_details=False, freeze='2023_12_bwm_release'):
     """
@@ -124,7 +156,7 @@ def bwm_query(one=None, alignment_resolved=True, return_details=False, freeze='2
         return bwm_df
 
 
-def load_good_units(one, pid, compute_metrics=False, qc=1., **kwargs):
+def load_good_units(one, pid, compute_metrics=False, qc=1., revision=SPIKE_SORTING_REVISION, **kwargs):
     """
     Function to load the cluster information and spike trains for clusters that pass all quality metrics.
 
@@ -140,6 +172,10 @@ def load_good_units(one, pid, compute_metrics=False, qc=1., **kwargs):
         If True, force SpikeSortingLoader.merge_clusters to recompute the cluster metrics. Default is False
     qc: float
         Quality threshold to be used to select good clusters. Default is 1.0
+    revision: str or None
+        Spike sorting revision to load (the latest revision up to this one). The default, '2024-05-06', reproduces
+        the paper; it returns wrong spike times for the 22 insertions of `CORRECTED_SPIKE_TIMES`, corrected in later
+        revisions. Pass `revision=None` to load the default revision, with every correction.
     kwargs:
         Keyword arguments passed to SpikeSortingLoader upon initiation. Specifically, if one instance offline,
         you need to pass 'eid' and 'pname' here as they cannot be inferred from pid in offline mode.
@@ -160,8 +196,12 @@ def load_good_units(one, pid, compute_metrics=False, qc=1., **kwargs):
     else:
         spike_loader = SpikeSortingLoader(pid=pid, one=one, pname=pname, eid=eid)
 
+    fixed = CORRECTED_SPIKE_TIMES.get(str(spike_loader.pid))
+    if fixed and revision is not None and revision < fixed:
+        _logger.warning(f'{spike_loader.pid}: the spike times of revision {revision} are wrong against behaviour, '
+                        f'corrected in revision {fixed} (see its data notice): pass revision=None to load them')
     download_good_units_only = qc >= 1.0
-    spikes, clusters, channels = spike_loader.load_spike_sorting(revision="2024-05-06", good_units=download_good_units_only)
+    spikes, clusters, channels = spike_loader.load_spike_sorting(revision=revision, good_units=download_good_units_only)
     clusters_labeled = SpikeSortingLoader.merge_clusters(
         spikes, clusters, channels, compute_metrics=compute_metrics).to_df()
     if qc >= 0:
